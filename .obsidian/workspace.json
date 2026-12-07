@@ -188,19 +188,19 @@
       "bases:Создать новую базу": false
     }
   },
-  "active": "feecd91413a25818",
+  "active": "f2b1c76d77c90298",
   "lastOpenFiles": [
-    "target/debug/incremental/GraphAlgorithm-3f53sqg1ttzon/s-hopa64776u-1c8fze5-working/work-products.bin",
-    "target/debug/incremental/GraphAlgorithm-3f53sqg1ttzon/s-hopa64776u-1c8fze5-working/query-cache.bin",
-    "target/debug/incremental/GraphAlgorithm-3f53sqg1ttzon/s-hopa64776u-1c8fze5-working/dep-graph.part.bin",
-    "target/debug/incremental/GraphAlgorithm-3f53sqg1ttzon/s-hopa64776u-1c8fze5-working/dep-graph.bin",
-    "target/debug/incremental/GraphAlgorithm-3f53sqg1ttzon/s-hopa64776u-1c8fze5-working",
-    "target/debug/incremental/GraphAlgorithm-3f53sqg1ttzon/s-hopa64776u-1c8fze5.lock",
-    "target/debug/incremental/GraphAlgorithm-1yo8yuur91dbf/s-hopa6476xx-1xn45rg-working/query-cache.bin",
-    "target/debug/incremental/GraphAlgorithm-1yo8yuur91dbf/s-hopa6476xx-1xn45rg-working/work-products.bin",
-    "target/debug/incremental/GraphAlgorithm-1yo8yuur91dbf/s-hopa6476xx-1xn45rg-working/dep-graph.part.bin",
-    "target/debug/incremental/GraphAlgorithm-1yo8yuur91dbf/s-hopa6476xx-1xn45rg-working/dep-graph.bin",
-    "target/debug/incremental/GraphAlgorithm-1yo8yuur91dbf/s-hopa6476xx-1xn45rg-working",
+    "graph.csv",
+    "target/debug/deps/GraphAlgorithm.pdb",
+    "target/debug/deps/GraphAlgorithm.exe",
+    "target/debug/deps/rustcyMEm5S/symbols.o",
+    "target/debug/deps/rustcyMEm5S/linker-arguments",
+    "target/debug/deps/rustcyMEm5S/GraphAlgorithm-2.natvis",
+    "target/debug/deps/rustcyMEm5S/GraphAlgorithm-1.natvis",
+    "target/debug/deps/rustcyMEm5S/GraphAlgorithm-0.natvis",
+    "target/debug/deps/rustcyMEm5S",
+    "target/debug/incremental/GraphAlgorithm-2r021wlejqs3g/s-hoskaowh7v-0fc21ng-dfdmei6aajf2rcmnb84a6g5s0/query-cache.bin",
+    "target/debug/incremental/GraphAlgorithm-2r021wlejqs3g/s-hoskaowh7v-0fc21ng-dfdmei6aajf2rcmnb84a6g5s0/work-products.bin",
     "docs/ARCHITECTURE.md",
     "docs/features.md"
   ]

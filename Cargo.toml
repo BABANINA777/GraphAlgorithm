@@ -6,3 +6,6 @@ edition = "2024"
 [dependencies]
 eframe = { version = "0.37.0", default-features = false, features = ["default_fonts", "wgpu"] }
 rand = "0.10.3"
+rfd = "0.15"
+
+

@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="ALL" />
+  </component>
+  <component name="CargoProjects">
+    <cargoProject FILE="$PROJECT_DIR$/Cargo.toml">
+      <package file="$PROJECT_DIR$">
+        <feature name="default" enabled="true" />
+      </package>
+    </cargoProject>
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="851d634f-9b9c-4146-97f4-b110ea8260d7" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/GraphAlgorithm.iml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/material_theme_project_new.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.obsidian/app.json" beforeDir="false" afterPath="$PROJECT_DIR$/.obsidian/app.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.obsidian/appearance.json" beforeDir="false" afterPath="$PROJECT_DIR$/.obsidian/appearance.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.obsidian/core-plugins.json" beforeDir="false" afterPath="$PROJECT_DIR$/.obsidian/core-plugins.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.obsidian/workspace.json" beforeDir="false" afterPath="$PROJECT_DIR$/.obsidian/workspace.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Cargo.lock" beforeDir="false" afterPath="$PROJECT_DIR$/Cargo.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Cargo.toml" beforeDir="false" afterPath="$PROJECT_DIR$/Cargo.toml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/features.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/features.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/graph.rs" beforeDir="false" afterPath="$PROJECT_DIR$/src/graph.rs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main.rs" beforeDir="false" afterPath="$PROJECT_DIR$/src/main.rs" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="ExecutionTargetManager" SELECTED_TARGET="RsBuildProfile:dev" />
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="MacroExpansionManager">
+    <option name="directoryName" value="YozfaRHU" />
+  </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.1055051208832227E-18" />
+      <entry key="MS500" value="2.562784888285405E-4" />
+      <entry key="S2" value="0.12798497327513333" />
+      <entry key="S5" value="0.5442392595579874" />
+      <entry key="S10" value="1.1202896561057158" />
+      <entry key="S30" value="2.095831984245364" />
+      <entry key="S60" value="2.5555888611804245" />
+      <entry key="M2" value="3.7804243095993386" />
+      <entry key="M5" value="14.187778368871198" />
+      <entry key="M10" value="35.07860183772565" />
+      <entry key="M15" value="56.47989486265507" />
+      <entry key="M30" value="112.48941099472182" />
+      <entry key="H1" value="190.05496147362746" />
+      <entry key="H2" value="272.194458364551" />
+      <entry key="H4" value="337.43589403367474" />
+      <entry key="D1" value="412.14210601356183" />
+      <entry key="W1" value="427.38071831012485" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="1.0000000652249874" />
+      <entry key="MS500" value="1.0365496145016233" />
+      <entry key="S2" value="1.4372408200698397" />
+      <entry key="S5" value="1.718270913678368" />
+      <entry key="S10" value="1.8475086510935261" />
+      <entry key="S30" value="1.9463425043277347" />
+      <entry key="S60" value="1.9743464290032784" />
+      <entry key="M2" value="2.0655772020246044" />
+      <entry key="M5" value="2.9782905868480687" />
+      <entry key="M10" value="4.863705937338705" />
+      <entry key="M15" value="6.584111513554297" />
+      <entry key="M30" value="10.88216166177165" />
+      <entry key="H1" value="16.481656623082575" />
+      <entry key="H2" value="21.662409197378565" />
+      <entry key="H4" value="25.319628040301513" />
+      <entry key="D1" value="29.135789342233327" />
+      <entry key="W1" value="29.874282587257092" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="8.691712619611153E-5" />
+      <entry key="MS500" value="0.15440139968471617" />
+      <entry key="S2" value="0.8302312135804654" />
+      <entry key="S5" value="1.7285224246349495" />
+      <entry key="S10" value="2.625306216366791" />
+      <entry key="S30" value="3.9049111544747146" />
+      <entry key="S60" value="4.4576529852012605" />
+      <entry key="M2" value="5.80651029360873" />
+      <entry key="M5" value="17.139657731342815" />
+      <entry key="M10" value="39.918189629707555" />
+      <entry key="M15" value="63.040684539142" />
+      <entry key="M30" value="123.3494939183596" />
+      <entry key="H1" value="206.517332548028" />
+      <entry key="H2" value="293.8427247581827" />
+      <entry key="H4" value="362.7466826510035" />
+      <entry key="D1" value="441.2760903277232" />
+      <entry key="W1" value="457.25473347415186" />
+    </decayedShown>
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 2
+}</component>
+  <component name="ProjectId" id="3M2ymIs43C1hgo0ti7i4L4Hem7H" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Cargo.Run GraphAlgorithm.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.rust.reset.selective.auto.import&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/projectX/Алгоритмы_и_анализ_сложности/lab5/graf/Cargo.toml&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;org.rust.cargo.project.model.PROJECT_DISCOVERY&quot;: &quot;true&quot;,
+    &quot;org.rust.cargo.project.model.impl.CargoExternalSystemProjectAware.subscribe.first.balloon&quot;: &quot;&quot;,
+    &quot;org.rust.first.attach.projects&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;editor.preferences.folding&quot;
+  }
+}</component>
+  <component name="RunManager" selected="Cargo.Run GraphAlgorithm">
+    <configuration name="Run GraphAlgorithm" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
+      <option name="buildProfileId" value="dev" />
+      <option name="command" value="run --package GraphAlgorithm --bin GraphAlgorithm" />
+      <option name="workingDirectory" value="file://$PROJECT_DIR$" />
+      <envs />
+      <option name="emulateTerminal" value="true" />
+      <option name="channel" value="DEFAULT" />
+      <option name="requiredFeatures" value="true" />
+      <option name="allFeatures" value="false" />
+      <option name="withSudo" value="false" />
+      <option name="buildTarget" value="REMOTE" />
+      <option name="backtrace" value="SHORT" />
+      <option name="isRedirectInput" value="false" />
+      <option name="redirectInputPath" value="" />
+      <method v="2">
+        <option name="CARGO.BUILD_TASK_PROVIDER" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="Test GraphAlgorithm" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
+      <option name="command" value="test --workspace" />
+      <option name="workingDirectory" value="file://$PROJECT_DIR$" />
+      <envs />
+      <option name="emulateTerminal" value="true" />
+      <option name="channel" value="DEFAULT" />
+      <option name="requiredFeatures" value="true" />
+      <option name="allFeatures" value="false" />
+      <option name="withSudo" value="false" />
+      <option name="buildTarget" value="REMOTE" />
+      <option name="backtrace" value="SHORT" />
+      <option name="isRedirectInput" value="false" />
+      <option name="redirectInputPath" value="" />
+      <method v="2">
+        <option name="CARGO.BUILD_TASK_PROVIDER" enabled="true" />
+      </method>
+    </configuration>
+  </component>
+  <component name="RustProjectSettings">
+    <option name="toolchainHomeDirectory" value="$USER_HOME$/.cargo/bin" />
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="851d634f-9b9c-4146-97f4-b110ea8260d7" name="Changes" comment="" />
+      <created>1794563117925</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1794563117925</updated>
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+</project>

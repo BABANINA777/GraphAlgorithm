@@ -48,9 +48,11 @@ struct GraphApp {
     context_menu_pos: Option<Menu>,
     input_window: InputWindow,
     selected_node_positions: Vec<(Pos2,usize)>,
+    alghoritm_log: Vec<(usize, String)>,
+    current_step: usize,
 }
 
-//реадизация трейта чтобы можно было дозаполнять графа по функции
+//реализация трейта чтобы можно было дозаполнять граф по функции
 impl Default for GraphApp {
     fn default() -> Self {
         Self{
@@ -60,9 +62,12 @@ impl Default for GraphApp {
             context_menu_pos: None,
             input_window: InputWindow::default(),
             selected_node_positions: Vec::new(),
+            alghoritm_log: Vec::new(),
+            current_step: 0,
         }
     }
 }
+
 impl GraphApp {
     //LEGACY Методы
     fn draw_nodes(&self, painter: &egui::Painter) {
@@ -115,6 +120,8 @@ impl GraphApp {
             context_menu_pos: None,
             input_window: InputWindow::default(),
             selected_node_positions: Vec::new(),
+            alghoritm_log: Vec::new(),
+            current_step: 0,
         };
         let center = app.scene_rect.center();
         app.node_positions = app.calculate_cord(center);
@@ -161,6 +168,26 @@ impl GraphApp {
                 }
             }
             cord_vec
+        }
+    }
+    pub fn open_and_load_graph(&mut self, canvas_center: egui::Pos2) {
+        let file_path = rfd::FileDialog::new()
+            .add_filter("CSV таблицы", &["csv"])
+            .set_directory("resourses")
+            .pick_file();
+
+        if let Some(path) = file_path {
+            let is_directed = true; // или бери настройку направленности из состояния приложения, если есть
+            match self.graph.load_from_csv(&path, is_directed) {
+                Ok(()) => {
+                    self.node_positions = self.calculate_cord(canvas_center);
+                    self.selected_node_positions.clear();
+                    self.context_menu_pos = None;
+                }
+                Err(err) => {
+                    eprintln!("Ошибка загрузки графа: {}", err);
+                }
+            }
         }
     }
 
@@ -380,6 +407,40 @@ impl GraphApp {
             None => {}
         }
     }
+    //отрисовывает посещенные вершины при выполнении алгоритма
+    fn draw_visited_nodes(&self, painter: &egui::Painter) {
+        if self.current_step == 0 {
+            return;
+        }
+
+        let active_node = self
+            .alghoritm_log
+            .get(self.current_step - 1)
+            .map(|(idx, _)| *idx);
+
+        let radius = 25.0; // тот же радиус, что и у вершин
+        let gray_color = egui::Color32::from_gray(140);
+
+        for (node_idx, msg) in &self.alghoritm_log[..self.current_step] {
+            if *node_idx == usize::MAX || Some(*node_idx) == active_node {
+                continue;
+            }
+
+            if msg.contains("Посетили") {
+                if let Some(&pos) = self.node_positions.get(*node_idx) {
+                    painter.circle_filled(pos, radius, gray_color);
+                    let label = format!("{}", self.graph.nodes[*node_idx].id);
+                    painter.text(
+                        pos,
+                        egui::Align2::CENTER_CENTER,
+                        label,
+                        egui::FontId::proportional(16.0),
+                        egui::Color32::WHITE,
+                    );
+                }
+            }
+        }
+    }
 
     //Ввод желаемых значений для ребра
     fn draw_edge_input_window(&mut self, ui: &mut egui::Ui) {
@@ -580,8 +641,30 @@ impl GraphApp {
         if self.selected_node_positions.len() == 2{
             let from = self.selected_node_positions[0].1;
             let to = self.selected_node_positions[1].1;
-            self.graph.add_edge(from,to);
+            let _ = self.graph.add_edge(from,to);
             self.selected_node_positions = Vec::new();
+        }
+    }
+
+    //подсвечивет текущую вершину с которой работает алгоритм(если алгоритм запущен)
+    fn highlight_node(&self, painter: &egui::Painter) {
+        if self.current_step == 0 {
+            return;
+        }
+
+        if let Some(&(node_idx, _)) = self.alghoritm_log.get(self.current_step - 1) {
+            if node_idx == usize::MAX {
+                return;
+            }
+
+            if let Some(&pos) = self.node_positions.get(node_idx) {
+                let radius = 25.0;
+                painter.circle_stroke(
+                    pos,
+                    radius + 3.0,
+                    egui::Stroke::new(3.0, egui::Color32::GREEN),
+                );
+            }
         }
     }
 
@@ -606,8 +689,48 @@ impl GraphApp {
 impl eframe::App for GraphApp {
     // Этот метод вызывается компилятором КАЖДЫЙ КАДР (60 раз в секунду):
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let left = egui::Panel::left("left_panel").exact_size(60.0);
-        left.show(ui, |ui| { ui.horizontal(|ui| {}); });
+        let left = egui::Panel::left("left_panel").exact_size(300.0);
+        left.show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(ui.available_height() - 65.0)
+                .show(ui, |ui| {
+                    for (i, (_, text)) in self.alghoritm_log[..self.current_step].iter().enumerate() {
+                        let rich_text = egui::RichText::new(text).size(18.0);
+                        if i == self.current_step - 1 {
+                            ui.colored_label(egui::Color32::BLUE, rich_text);
+                        } else {
+                            ui.label(rich_text);
+                        }
+                    }
+                });
+
+            // Выравниваем содержимое снизу вверх
+            ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
+                ui.add_space(30.0);
+                ui.horizontal(|ui| {
+                    let btn_next = egui::Button::new(">|");
+                    if ui.add_sized([30.0, 30.0], btn_next).clicked() {
+                        if self.current_step+1 <= self.alghoritm_log.len(){
+                            self.current_step +=1;
+                        }
+
+                    }
+
+                    let btn_back = egui::Button::new("<|");
+                    if ui.add_sized([30.0, 30.0], btn_back).clicked() {
+                        if self.current_step > 0{
+                            self.current_step -= 1;
+                        }
+                    }
+
+                    let btn_reload = egui::Button::new("Сброс");
+                    if ui.add_sized([30.0, 30.0], btn_reload).clicked() {
+                        self.current_step = 0;
+                    }
+                });
+
+            });
+        });
 
         let bottom = egui::Panel::bottom("bottom_panel").exact_size(60.0);
         bottom.show(ui, |ui| {
@@ -616,19 +739,48 @@ impl eframe::App for GraphApp {
                 let btn_load = egui::Button::new("Загрузить cvs");
                 let response_load = ui.add_sized([120.0, 40.0], btn_load);
                 if response_load.clicked() {
-
+                    if response_load.clicked() {
+                        self.open_and_load_graph(self.scene_rect.center());
+                    }
                 }
 
                 let btn_save = egui::Button::new("Cохранить в cvs");
                 let response_save = ui.add_sized([120.0, 40.0], btn_save);
+                if response_save.clicked() {
+                    if let Err(e) = self.graph.save_to_csv("graph.csv") {
+                        eprintln!("Ошибка сохранения CSV: {}", e);
+                    }
+                }
+                let btn_dfs = egui::Button::new("DFS");
+                let dfs = ui.add_sized([120.0, 40.0], btn_dfs);
+                if dfs.clicked() {
+                    if self.selected_node_positions.len() == 1{
+                        self.alghoritm_log = self.graph.dfs(self.selected_node_positions[0].1);
+                        self.current_step = 1;
+                        self.selected_node_positions.clear();
+                        for (_, msg) in &self.alghoritm_log {
+                            println!("{}", msg);
+                        }
+                    }
 
-
+                }
+                let btn_bfs = egui::Button::new("BFS");
+                let bfs = ui.add_sized([120.0, 40.0], btn_bfs);
+                if bfs.clicked() {
+                    if self.selected_node_positions.len() == 1{
+                        self.alghoritm_log = self.graph.bfs(self.selected_node_positions[0].1);
+                        self.current_step = 1;
+                        self.selected_node_positions.clear();
+                        for (_, msg) in &self.alghoritm_log {
+                            println!("{}", msg);
+                        }
+                    }
+                }
             });
         });
 
 
         let central = egui::CentralPanel::default().frame(egui::Frame::new().fill(egui::Color32::WHITE));
-        let canvas_center = self.scene_rect.center();
         central.show(ui, |ui| { // передаем в show текущий ui и замыкание (структуру), принимающее новый ui.
             // Неявно компилятор создает структуру, которая хранит ссылку &mut self на наш GraphApp,
             // и реализует для неё трейт FnOnce с кодом из фигурных скобок.
@@ -661,6 +813,8 @@ impl eframe::App for GraphApp {
                     egui::StrokeKind::Inside,
                 );
                 self.draw_nodes_and_edges(painter);
+                self.draw_visited_nodes(painter);
+                self.highlight_node(&painter);
                 self.draw_node_state(painter);
                 self.create_edge();
                 self.handle_canvas_click(ui, world_bounds);
