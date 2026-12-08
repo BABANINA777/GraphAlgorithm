@@ -3,8 +3,6 @@ use graph::*;
 use eframe::{egui};
 use eframe::egui::Pos2;
 use std::f64::consts::PI;
-use eframe::egui::accesskit::NodeId;
-use eframe::egui::style::Selection;
 use crate::Menu::{ContextMenu, NodeMenu, EdgeMenu};
 
 
@@ -17,7 +15,7 @@ fn main() -> eframe::Result  {// возвращает результат раб�
     let _ = graph.add_node_wh_id(1,Vec::default());
     let _ = graph.add_node_wh_id(2,Vec::default());
     let _ = graph.add_node_wh_id(3,Vec::default());
-    graph.add_edge(0,1);
+    let _ = graph.add_edge(0,1);
 
     println!("{graph:#?}");//вывод структуры в дебаг режиме
 
@@ -50,6 +48,9 @@ struct GraphApp {
     selected_node_positions: Vec<(Pos2,usize)>,
     alghoritm_log: Vec<(usize, String)>,
     current_step: usize,
+    //поля для отображения истока и стока транспортной сети
+    drain: usize,
+    sourse: usize,
 }
 
 //реализация трейта чтобы можно было дозаполнять граф по функции
@@ -64,6 +65,8 @@ impl Default for GraphApp {
             selected_node_positions: Vec::new(),
             alghoritm_log: Vec::new(),
             current_step: 0,
+            drain: usize::MAX,
+            sourse: usize::MAX,
         }
     }
 }
@@ -122,6 +125,8 @@ impl GraphApp {
             selected_node_positions: Vec::new(),
             alghoritm_log: Vec::new(),
             current_step: 0,
+            drain: usize::MAX,
+            sourse: usize::MAX,
         };
         let center = app.scene_rect.center();
         app.node_positions = app.calculate_cord(center);
@@ -137,18 +142,17 @@ impl GraphApp {
         }
         else {
             let mut cord_vec : Vec<Pos2> = vec![canvas_center];
-            let nodes_count = self.graph.nodes.len();
             let mut remaining_count = self.graph.nodes.len() - 1;
             let d :f64 = 200.0;
             let mut r :f64 = 0.0;
 
             while remaining_count > 0 {
                 r += d;
-                let mut a_min : f64 = (2.0*(d / (2.0 * r)).asin());
-                let mut n_max = ((2.0*PI)/a_min).floor() as usize;
+                let a_min : f64 = 2.0*(d / (2.0 * r)).asin();
+                let n_max = ((2.0*PI)/a_min).floor() as usize;
                 if remaining_count >= n_max{
                     let mut current_a :f64 = 0.0;
-                    for i in 0..n_max{
+                    for _ in 0..n_max{
                         let x : f64 = canvas_center.x as f64 + r*current_a.cos();
                         let y : f64 = canvas_center.y as f64 + r*current_a.sin();
                         cord_vec.push(Pos2::new(x as f32,y as f32));
@@ -158,7 +162,7 @@ impl GraphApp {
                 }
                 else if remaining_count < n_max{
                     let mut current_a :f64 = 0.0;
-                    for i in 0..remaining_count{
+                    for _ in 0..remaining_count{
                         let x : f64 = canvas_center.x as f64 + r*current_a.cos();
                         let y : f64 = canvas_center.y as f64 + r*current_a.sin();
                         cord_vec.push(Pos2::new(x as f32,y as f32));
@@ -183,6 +187,10 @@ impl GraphApp {
                     self.node_positions = self.calculate_cord(canvas_center);
                     self.selected_node_positions.clear();
                     self.context_menu_pos = None;
+                    self.alghoritm_log.clear();
+                    self.current_step = 0;
+                    self.sourse = usize::MAX;
+                    self.drain = usize::MAX;
                 }
                 Err(err) => {
                     eprintln!("Ошибка загрузки графа: {}", err);
@@ -191,43 +199,113 @@ impl GraphApp {
         }
     }
 
+    pub fn save_graph_dialog(&self) {
+        let file_path = rfd::FileDialog::new()
+            .add_filter("CSV таблицы", &["csv"])
+            .set_directory("resourses")
+            .set_file_name("graph.csv")
+            .save_file();
+
+        if let Some(path) = file_path {
+            if let Err(e) = self.graph.save_to_csv(path) {
+                eprintln!("Ошибка сохранения CSV: {}", e);
+            }
+        }
+    }
+
+    fn  edge_segment(&self, edge: &Edge) -> (Pos2, Pos2) {
+        let start_pos = self.node_positions[edge.from];
+        let end_pos = self.node_positions[edge.to];
+
+        let has_opposite = edge.is_directed
+            && self
+                .graph
+                .edges
+                .iter()
+                .any(|other| other.is_directed && other.from == edge.to && other.to == edge.from);
+
+        if has_opposite {
+            let diff = end_pos - start_pos;
+            if diff.length_sq() > 1e-4 {
+                let dir = diff.normalized();
+                let perp = egui::vec2(-dir.y, dir.x) * 8.0;
+                return (start_pos + perp, end_pos + perp);
+            }
+        }
+
+        (start_pos, end_pos)
+    }
+
     // МЕТОДЫ КАЖДОГО КАДРА
     fn draw_nodes_and_edges(&self, painter: &egui::Painter) {
         let radius = 25.0;
         let fill_color = egui::Color32::from_rgb(60, 120, 220);
-        let border = egui::Stroke::new(2.0, egui::Color32::WHITE);
 
         // ПРОХОД 1: РЕБРА
-        for (index, edge) in self.graph.edges.iter().enumerate() {
-            let start_pos = self.node_positions[edge.from];
-            let end_pos = self.node_positions[edge.to];
+        for edge in &self.graph.edges {
+            let (start_pos, end_pos) = self.edge_segment(edge);
             painter.line_segment([start_pos,end_pos],egui::Stroke::new(4.0, egui::Color32::BLACK));
 
             //Отрисовка стрелки
             if edge.is_directed {
-                let dir = (end_pos - start_pos).normalized(); // Вычисляем единичный вектор направления ребра, чтобы привязать геометрию стрелки к его наклону.
-                let tip = end_pos - dir * 20.0; // Смещаем остриё от центра целевой вершины назад на её радиус (20.0), чтобы наконечник лежал ровно на границе круга и не перекрывался заливкой узла.
-                // Задаём угол раскрытия в радианах (~28.6°) и длину перьев для сохранения читаемых пропорций при толщине линии 4.0.
-                let angle = 0.5;
-                let len = 14.0;
-                // Откладываем перья назад от острия, поворачивая вектор направления по часовой и против часовой стрелки.
-                let left = tip - (egui::emath::Rot2::from_angle(angle) * dir) * len;
-                let right = tip - (egui::emath::Rot2::from_angle(-angle) * dir) * len;
+                let diff = end_pos - start_pos;
+                if diff.length_sq() > 1e-4 {
+                    let dir = diff.normalized(); // Вычисляем единичный вектор направления ребра, чтобы привязать геометрию стрелки к его наклону.
+                    let tip = end_pos - dir * radius; // Смещаем остриё от центра целевой вершины назад на её радиус (25.0), чтобы наконечник лежал ровно на границе круга и не перекрывался заливкой узла.
+                    // Задаём угол раскрытия в радианах (~28.6°) и длину перьев для сохранения читаемых пропорций при толщине линии 4.0.
+                    let angle = 0.5;
+                    let len = 14.0;
+                    // Откладываем перья назад от острия, поворачивая вектор направления по часовой и против часовой стрелки.
+                    let left = tip - (egui::emath::Rot2::from_angle(angle) * dir) * len;
+                    let right = tip - (egui::emath::Rot2::from_angle(-angle) * dir) * len;
 
-                // Используем обводку идентичную основному ребру, чтобы стрелка воспринималась как его цельное продолжение.
-                let stroke = egui::Stroke::new(4.0, egui::Color32::BLACK);
-                painter.line_segment([tip, left], stroke);
-                painter.line_segment([tip, right], stroke);
+                    // Используем обводку идентичную основному ребру, чтобы стрелка воспринималась как его цельное продолжение.
+                    let stroke = egui::Stroke::new(4.0, egui::Color32::BLACK);
+                    painter.line_segment([tip, left], stroke);
+                    painter.line_segment([tip, right], stroke);
+                }
+            }
+
+            //Отрисовка flow / capacity
+            let diff = end_pos - start_pos;
+            let has_len = diff.length_sq() > 1e-4;
+            if has_len {
+                let mid = start_pos.lerp(end_pos, 0.5);
+                // 2. Сдвиг перпендикулярно ребру вверх/вбок, чтобы текст не сидел прямо на чёрной линии
+                let dir = diff.normalized();
+                let normal = egui::vec2(-dir.y, dir.x);
+                let text_pos = mid + normal * 12.0;
+
+                // 3. Формируем строку поток / пропускная способность
+                let text = format!("{:.0}/{:.0}", edge.flow, edge.capacity);
+                let font = egui::FontId::proportional(14.0);
+
+                // 5. Сами цифры
+                painter.text(
+                    text_pos,
+                    egui::Align2::CENTER_CENTER,
+                    text,
+                    font,
+                    egui::Color32::from_rgb(230, 72, 72),
+                );
             }
         }
 
         // ПРОХОД 2: ВЕРШИНЫ
         for (index, node) in self.graph.nodes.iter().enumerate() {
             let pos = self.node_positions[index];
+            let (node_fill, node_type) = if index == self.drain {
+                (egui::Color32::from_rgb(150, 75, 0), "\nСток")
+            } else if index == self.sourse {
+                (egui::Color32::from_rgb(0, 168, 232), "\nИсток")
+            } else {
+                (fill_color, "")
+            };
+
             // 1. Рисуем кружок:
-            painter.circle_filled(pos, radius, fill_color);
-            // 2. Рисуем текст с номером:
-            let label = format!("{}", node.id);
+            painter.circle_filled(pos, radius, node_fill);
+            // 2. Рисуем текст с номером и ролью:
+            let label = format!("{}{}", node.id, node_type);
             painter.text(
                 pos,
                 egui::Align2::CENTER_CENTER,
@@ -237,6 +315,7 @@ impl GraphApp {
             );
         }
     }
+
     //вызывается каждую секунду и обрабатывает нажатие кликов по сцене
     fn handle_canvas_click(&mut self, ui: &mut egui::Ui, world_bounds : egui::Rect){
         let response = ui.allocate_rect(world_bounds, egui::Sense::click());
@@ -262,8 +341,7 @@ impl GraphApp {
                     //Если кликнули на ребро
                     let edge_hit_threshold = 8.0;
                     for (index, edge) in self.graph.edges.iter().enumerate() {
-                        let start_pos = self.node_positions[edge.from];
-                        let end_pos = self.node_positions[edge.to];
+                        let (start_pos, end_pos) = self.edge_segment(edge);
 
                         if self.dist_to_segment(cursor_cord_pos, start_pos, end_pos) <= edge_hit_threshold {
                             // Замените EdgeMenu на ваш вариант enum для меню ребра
@@ -283,9 +361,11 @@ impl GraphApp {
             self.context_menu_pos = None;
 
             if let Some(cursor_cord_pos) = response.interact_pointer_pos() {
+                let mut hit_node = false;
                 for (index, node_cord) in self.node_positions.iter().enumerate() {
                     // Если кликнули на вершину
                     if cursor_cord_pos.distance(*node_cord) <= 25.0 {
+                        hit_node = true;
                         let target = (*node_cord, index);
 
                         // Проверяем, есть ли этот кортеж в списке выделенных
@@ -303,6 +383,9 @@ impl GraphApp {
                         break;
                     }
                 }
+                if !hit_node {
+                    self.selected_node_positions.clear();
+                }
             }
         }
         return
@@ -317,7 +400,7 @@ impl GraphApp {
                         let menu_pos = screen_pos + egui::vec2(10.0, 0.0);
                         egui::Area::new(egui::Id::unique("canvas_context_menu"))
                             .fixed_pos(menu_pos)
-                            .show(ui, |ui| {
+                            .show(ui.ctx(), |ui| {
                                 // Frame::popup добавляет стандартный фон, рамку и тень меню
                                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                                     if ui.button("Добавить вершину").clicked() {
@@ -338,22 +421,39 @@ impl GraphApp {
                         let menu_pos = screen_pos + egui::vec2(10.0, 0.0);
                         egui::Area::new(egui::Id::unique("canvas_node_menu"))
                             .fixed_pos(menu_pos)
-                            .show(ui, |ui| {
+                            .show(ui.ctx(), |ui| {
                                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                                     if ui.button("Удалить вершину").clicked() {
-                                        if self.graph.del_node_by_index(pos_and_index.1).is_ok() {
-                                            self.node_positions.remove(pos_and_index.1);
+                                        let removed_idx = pos_and_index.1;
+                                        if self.graph.del_node_by_index(removed_idx).is_ok() {
+                                            self.node_positions.remove(removed_idx);
+                                            Self::shift_index_on_remove(&mut self.sourse, removed_idx);
+                                            Self::shift_index_on_remove(&mut self.drain, removed_idx);
+                                            self.selected_node_positions.clear();
+                                            self.alghoritm_log.clear();
+                                            self.current_step = 0;
+                                            self.input_window.show_change_node_window = (false, 0);
+                                            self.input_window.show_change_edge_window = (false, 0);
                                         }
                                         self.context_menu_pos = None; // Закрываем меню после нажатия
                                     }
-                                });
-                                //Кнопка 2
-                                egui::Frame::popup(ui.style()).show(ui, |ui| {
                                     if ui.button("Изменить вершину").clicked() {
-                                        self.input_window.new_node_id_input.clear();                 // Очищаем поле ввода от прошлых значений
+                                        let idx = pos_and_index.1;
+                                        if let Some(node) = self.graph.nodes.get(idx) {
+                                            self.input_window.new_node_id_input = node.id.to_string();
+                                        } else {
+                                            self.input_window.new_node_id_input.clear();
+                                        }
+                                        self.input_window.pending_node_role = if idx == self.sourse {
+                                            NodeRole::Source
+                                        } else if idx == self.drain {
+                                            NodeRole::Drain
+                                        } else {
+                                            NodeRole::Normal
+                                        };
                                         self.input_window.error_msg = None;
                                         self.input_window.focus_input = true;
-                                        self.input_window.show_change_node_window = (true,pos_and_index.1);               // Открываем окошко, передаем index
+                                        self.input_window.show_change_node_window = (true, idx);               // Открываем окошко, передаем index
                                         self.context_menu_pos = None; // Закрываем меню после нажатия
                                     }
                                 });
@@ -365,7 +465,7 @@ impl GraphApp {
                         let screen_pos = transform.map(|t| t * world_pos).unwrap_or(world_pos);
                         let menu_pos = screen_pos + egui::vec2(10.0, 0.0);
 
-                        egui::Area::new(egui::Id::new("canvas_edge_menu"))
+                        egui::Area::new(egui::Id::unique("canvas_edge_menu"))
                             .fixed_pos(menu_pos)
                             .show(ui.ctx(), |ui| {
                                 egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -393,8 +493,10 @@ impl GraphApp {
                                         }
 
                                         if ui.button("Удалить").clicked() {
-                                            if edge_index < self.graph.edges.len() {
-                                                self.graph.edges.remove(edge_index);
+                                            if self.graph.remove_edge(edge_index).is_some() {
+                                                self.alghoritm_log.clear();
+                                                self.current_step = 0;
+                                                self.input_window.show_change_edge_window = (false, 0);
                                             }
                                             self.context_menu_pos = None;
                                         }
@@ -429,7 +531,14 @@ impl GraphApp {
             if msg.contains("Посетили") {
                 if let Some(&pos) = self.node_positions.get(*node_idx) {
                     painter.circle_filled(pos, radius, gray_color);
-                    let label = format!("{}", self.graph.nodes[*node_idx].id);
+                    let mut node_type = "";
+                    if *node_idx == self.drain{
+                        node_type = "\nСток";
+                    }
+                    else if *node_idx == self.sourse{
+                        node_type = "\nИсток";
+                    }
+                    let label = format!("{}{}", self.graph.nodes[*node_idx].id, node_type);
                     painter.text(
                         pos,
                         egui::Align2::CENTER_CENTER,
@@ -444,20 +553,25 @@ impl GraphApp {
 
     //Ввод желаемых значений для ребра
     fn draw_edge_input_window(&mut self, ui: &mut egui::Ui) {
+        // 1. Проверяем, нужно ли вообще показывать окно (.0 — флаг открыто/закрыто)
         if !self.input_window.show_change_edge_window.0 {
             return;
         }
 
+        // Берём индекс редактируемого ребра из .1
         let edge_index = self.input_window.show_change_edge_window.1;
 
+        // 2. Рисуем окно по центру экрана, запрещаем сворачивание и изменение размера
         egui::Window::new("Изменить ребро")
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ui.ctx(), |ui| {
+                // 3. Поля ввода, привязанные к строкам в self.input_window
                 ui.label("Вес:");
                 let weight_resp = ui.text_edit_singleline(&mut self.input_window.edge_weight_input);
 
+                // Автофокус на первое поле при открытии; сразу сбрасываем флаг, чтобы не дёргать каждый кадр
                 if self.input_window.focus_input {
                     weight_resp.request_focus();
                     self.input_window.focus_input = false;
@@ -469,6 +583,7 @@ impl GraphApp {
                 ui.label("Текущий поток:");
                 let flow_resp = ui.text_edit_singleline(&mut self.input_window.edge_flow_input);
 
+                // 4. Условие сохранения по Enter: фокус ушёл с одного из полей и в этот кадр нажат Enter
                 let enter_pressed = (weight_resp.lost_focus()
                     || cap_resp.lost_focus()
                     || flow_resp.lost_focus())
@@ -477,21 +592,25 @@ impl GraphApp {
                 ui.add_space(6.0);
 
                 ui.horizontal(|ui| {
+                    // 5. Сохранение: по клику на кнопку или по Enter
                     if ui.button("Сохранить").clicked() || enter_pressed {
+                        // Убираем пробелы и пробуем распарсить каждое поле в f32
                         let weight = self.input_window.edge_weight_input.trim().parse::<f32>();
                         let capacity = self.input_window.edge_capacity_input.trim().parse::<f32>();
                         let flow = self.input_window.edge_flow_input.trim().parse::<f32>();
 
                         match (weight, capacity, flow) {
+                            // Все три поля — валидные числа: обновляем ребро и закрываем окно
                             (Ok(w), Ok(c), Ok(f)) => {
                                 if let Some(edge) = self.graph.edges.get_mut(edge_index) {
-                                    edge.weight = w;
-                                    edge.capacity = c;
-                                    edge.flow = f;
+                                    edge.weight = if w >=0.0{w}else { 0.0 };
+                                    edge.capacity = if c >=0.0{c}else { 0.0 };
+                                    edge.flow = if (f >=0.0 && f <= c){f}else { 0.0 };
                                 }
                                 self.input_window.show_change_edge_window.0 = false;
                                 self.input_window.error_msg = None;
                             }
+                            // Хотя бы одно поле не распарсилось: окно остаётся, пишем текст ошибки
                             _ => {
                                 self.input_window.error_msg =
                                     Some("Все значения должны быть числами (f32)".to_string());
@@ -499,12 +618,14 @@ impl GraphApp {
                         }
                     }
 
+                    // 6. Отмена: просто закрываем окно и чистим ошибку, ничего не меняя в графе
                     if ui.button("Отмена").clicked() {
                         self.input_window.show_change_edge_window.0 = false;
                         self.input_window.error_msg = None;
                     }
                 });
 
+                // Выводим текст ошибки красным, если он есть
                 if let Some(error) = &self.input_window.error_msg {
                     ui.colored_label(egui::Color32::RED, error);
                 }
@@ -518,7 +639,7 @@ impl GraphApp {
                 .collapsible(false) // Убираем кнопку сворачивания
                 .resizable(false)   // Запрещаем менять размер
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO) // Центрируем
-                .show(ui, |ui| {
+                .show(ui.ctx(), |ui| {
                     ui.label("Введите ID (оставьте пустым для авто-ID):");
 
                     // Поле ввода текста
@@ -562,6 +683,7 @@ impl GraphApp {
                         if ui.button("Отмена").clicked() {
                             self.input_window.show_add_node_window = false;
                             self.input_window.pending_node_pos = None;
+                            self.input_window.error_msg = None;
                         }
                     });
                     if let Some(error) = &self.input_window.error_msg {
@@ -570,16 +692,34 @@ impl GraphApp {
                 });
         }
         else if self.input_window.show_change_node_window.0 {
+            let edit_idx = self.input_window.show_change_node_window.1;
             // Создаем плавающее окошко по центру экрана
-            egui::Window::new("Ввод ID")
+            egui::Window::new("Изменить вершину")
                 .collapsible(false) // Убираем кнопку сворачивания
                 .resizable(false)   // Запрещаем менять размер
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO) // Центрируем
-                .show(ui, |ui| {
+                .show(ui.ctx(), |ui| {
                     ui.label("Введите ID (оставьте пустым для авто-ID):");
+                    let response = ui.text_edit_singleline(&mut self.input_window.new_node_id_input); // Поле ввода текста
 
-                    // Поле ввода текста
-                    let response = ui.text_edit_singleline(&mut self.input_window.new_node_id_input);
+                    ui.label("Выберите тип вершины:");
+                    ui.horizontal(|ui| {
+                        ui.selectable_value(
+                            &mut self.input_window.pending_node_role,
+                            NodeRole::Normal,
+                            "Обычная",
+                        );
+                        ui.selectable_value(
+                            &mut self.input_window.pending_node_role,
+                            NodeRole::Source,
+                            "Исток",
+                        );
+                        ui.selectable_value(
+                            &mut self.input_window.pending_node_role,
+                            NodeRole::Drain,
+                            "Сток",
+                        );
+                    });
 
                     // Запрашиваем фокус только при открытии окна, а не каждый кадр.
                     if self.input_window.focus_input {
@@ -587,20 +727,24 @@ impl GraphApp {
                         self.input_window.focus_input = false;
                     }
 
-                    // Проверяем: нажал ли пользователь кнопку "Создать" ИЛИ клавишу Enter в поле ввода
+                    // Проверяем: нажал ли пользователь кнопку "Сохранить" ИЛИ клавишу Enter в поле ввода
                     let enter_pressed = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
 
                     ui.horizontal(|ui| {
-                        if ui.button("Создать").clicked() || enter_pressed {
+                        if ui.button("Сохранить").clicked() || enter_pressed {
                             let trimmed = self.input_window.new_node_id_input.trim();
 
                             let add_result = if trimmed.is_empty() {
                                 // Если поле пустое -> вызываем обычный change_node_by_index
-                                    self.graph.change_node_by_index(self.input_window.show_change_node_window.1);
+                                self.graph.change_node_by_index(edit_idx);
                                 Ok(())
                             } else if let Ok(custom_id) = trimmed.parse::<i32>() {
-                                // Если ввели корректное число -> вызываем change_node_by_index_wh_id
-                                self.graph.change_node_by_index_wh_id(self.input_window.show_change_node_window.1, custom_id)
+                                if self.graph.nodes.get(edit_idx).map(|n| n.id) == Some(custom_id) {
+                                    Ok(())
+                                } else {
+                                    // Если ввели новое число -> вызываем change_node_by_index_wh_id
+                                    self.graph.change_node_by_index_wh_id(edit_idx, custom_id)
+                                }
                             } else {
                                 Err("ID должен быть целым числом".to_string())
                             };
@@ -608,14 +752,38 @@ impl GraphApp {
                             if let Err(error) = add_result {
                                 self.input_window.error_msg = Some(error);
                             } else {
+                                match self.input_window.pending_node_role {
+                                    NodeRole::Source => {
+                                        self.sourse = edit_idx;
+                                        if self.drain == edit_idx {
+                                            self.drain = usize::MAX;
+                                        }
+                                    }
+                                    NodeRole::Drain => {
+                                        self.drain = edit_idx;
+                                        if self.sourse == edit_idx {
+                                            self.sourse = usize::MAX;
+                                        }
+                                    }
+                                    NodeRole::Normal => {
+                                        if self.sourse == edit_idx {
+                                            self.sourse = usize::MAX;
+                                        }
+                                        if self.drain == edit_idx {
+                                            self.drain = usize::MAX;
+                                        }
+                                    }
+                                }
                                 self.input_window.show_change_node_window.0 = false;
                                 self.input_window.new_node_id_input.clear();
+                                self.input_window.error_msg = None;
                             }
                         }
 
                         if ui.button("Отмена").clicked() {
                             self.input_window.show_change_node_window.0 = false;
                             self.input_window.new_node_id_input.clear();
+                            self.input_window.error_msg = None;
                         }
                     });
                     if let Some(error) = &self.input_window.error_msg {
@@ -634,6 +802,14 @@ impl GraphApp {
                 25.0,                                          // Радиус
                 egui::Stroke::new(5.0, egui::Color32::YELLOW), // Обводка: толщина 5.0, жёлтый цвет
             );
+        }
+    }
+    // ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ
+    fn shift_index_on_remove(target: &mut usize, removed_idx: usize) {
+        if *target == removed_idx {
+            *target = usize::MAX;
+        } else if *target != usize::MAX && *target > removed_idx {
+            *target -= 1;
         }
     }
     fn create_edge(&mut self){
@@ -736,20 +912,16 @@ impl eframe::App for GraphApp {
         bottom.show(ui, |ui| {
             ui.horizontal(|ui| {
 
-                let btn_load = egui::Button::new("Загрузить cvs");
+                let btn_load = egui::Button::new("Загрузить csv");
                 let response_load = ui.add_sized([120.0, 40.0], btn_load);
                 if response_load.clicked() {
-                    if response_load.clicked() {
-                        self.open_and_load_graph(self.scene_rect.center());
-                    }
+                    self.open_and_load_graph(self.scene_rect.center());
                 }
 
-                let btn_save = egui::Button::new("Cохранить в cvs");
+                let btn_save = egui::Button::new("Сохранить в csv");
                 let response_save = ui.add_sized([120.0, 40.0], btn_save);
                 if response_save.clicked() {
-                    if let Err(e) = self.graph.save_to_csv("graph.csv") {
-                        eprintln!("Ошибка сохранения CSV: {}", e);
-                    }
+                    self.save_graph_dialog();
                 }
                 let btn_dfs = egui::Button::new("DFS");
                 let dfs = ui.add_sized([120.0, 40.0], btn_dfs);
@@ -786,7 +958,6 @@ impl eframe::App for GraphApp {
             // и реализует для неё трейт FnOnce с кодом из фигурных скобок.
             // В метод show передается сам экземпляр этой структуры по значению.
 
-
             //Блок 1. создаем сцену и определяем ее возможности в зависимости от зажатого Ctrl
             let is_ctrl_pressed = ui.input(|i| i.modifiers.command || i.modifiers.ctrl);//Проверяем, зажат ли сейчас Ctrl
             let scene = egui::Scene::new()// создаем сцену и передаем в нее структуры, если ctrl зажат то она позволит двигать сцену
@@ -802,10 +973,13 @@ impl eframe::App for GraphApp {
 
             scene.show(ui, &mut scene_rect, |ui| {
                 // Внутри этого замыкания ui работает уже в МЕСТНЫХ координатах сцены!
-                let painter = ui.painter();
-
-                //рисуем рамку границ всего нашего мира (2000x2000)
                 let world_bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(2000.0, 2000.0));
+
+                self.handle_canvas_click(ui, world_bounds);
+                self.create_edge();
+
+                let painter = ui.painter();
+                //рисуем рамку границ всего нашего мира (2000x2000)
                 painter.rect_stroke(
                     world_bounds,
                     0.0,
@@ -814,10 +988,8 @@ impl eframe::App for GraphApp {
                 );
                 self.draw_nodes_and_edges(painter);
                 self.draw_visited_nodes(painter);
-                self.highlight_node(&painter);
+                self.highlight_node(painter);
                 self.draw_node_state(painter);
-                self.create_edge();
-                self.handle_canvas_click(ui, world_bounds);
                 self.draw_menu(ui);
             });
             self.scene_rect = scene_rect;//Возвращяем копию в состояние приложения
@@ -825,6 +997,13 @@ impl eframe::App for GraphApp {
             self.draw_edge_input_window(ui);
         });
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum NodeRole {
+    Normal,
+    Source,
+    Drain,
 }
 
 #[derive(Clone, Copy)]
@@ -838,6 +1017,7 @@ struct InputWindow{
     show_add_node_window: bool,        // Флаг: открыто ли окошко ввода нового ID
     new_node_id_input: String,         // Буфер для текста, который вводит пользователь
     pending_node_pos: Option<Pos2>,    // Запоминаем координаты клика в мире графа
+    pending_node_role: NodeRole,
     error_msg: Option<String>,
     focus_input: bool,
     pub show_change_edge_window: (bool, usize),
@@ -847,11 +1027,12 @@ struct InputWindow{
 }
 impl Default for InputWindow{
     fn default()->Self{
-        let mut i_w = InputWindow{
+        InputWindow{
             show_change_node_window: (false,0),
             show_add_node_window: false,
             new_node_id_input: "".to_string(),
             pending_node_pos: None,
+            pending_node_role: NodeRole::Normal,
             error_msg: None,
             focus_input: false,
 
@@ -859,8 +1040,7 @@ impl Default for InputWindow{
             edge_weight_input: String::new(),
             edge_capacity_input: String::new(),
             edge_flow_input: String::new(),
-        };
-        i_w
+        }
     }
 }
 

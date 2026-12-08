@@ -1,5 +1,6 @@
 use rand::RngExt;
-use std::fs::{self, File};
+use std::collections::VecDeque;
+use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 
@@ -12,15 +13,6 @@ pub struct Edge {
     pub flow: f32,
     pub is_directed: bool,
 }
-impl Edge {
-    fn residual_capacity(&self) -> f32 {
-        self.capacity - self.flow
-    }
-    pub fn is_saturated(&self) -> bool{
-        self.residual_capacity() <= 0.0
-    }
-}
-
 #[derive(Default, Debug, Clone)]
 pub struct Node {
     pub id: i32,
@@ -33,19 +25,19 @@ pub struct Graph{
     pub edges: Vec<Edge>,
     pub visited_index: Vec<usize>,
     pub stack: Vec<usize>,
-    pub queue: Vec<usize>,
+    pub queue: VecDeque<usize>,
 }
 impl Graph {
     //БЛОК 1 сохранение, загрузка
     pub fn save_to_csv<P: AsRef<Path>>(&self, path: P) -> std::io::Result<()> {
         let n = self.nodes.len();
-        let mut grid = vec![vec![None::<(f32, f32)>; n]; n];
+        let mut grid = vec![vec![None::<(f32, f32, f32)>; n]; n];
 
         for edge in &self.edges {
             if edge.from < n && edge.to < n {
-                grid[edge.from][edge.to] = Some((edge.capacity, edge.flow));
+                grid[edge.from][edge.to] = Some((edge.weight, edge.capacity, edge.flow));
                 if !edge.is_directed {
-                    grid[edge.to][edge.from] = Some((edge.capacity, edge.flow));
+                    grid[edge.to][edge.from] = Some((edge.weight, edge.capacity, edge.flow));
                 }
             }
         }
@@ -53,15 +45,26 @@ impl Graph {
         let file = File::create(path)?;
         let mut writer = BufWriter::new(file);
 
-        for row in grid {
-            let cells: Vec<String> = row
-                .into_iter()
-                .map(|cell| match cell {
-                    Some((cap, flow)) if flow != 0.0 => format!("{}/{}", cap, flow),
-                    Some((cap, _)) => format!("{}", cap),
+        // Заголовок с ID вершин: ,id0,id1,...
+        let mut header = Vec::with_capacity(n + 1);
+        header.push(String::new());
+        for node in &self.nodes {
+            header.push(node.id.to_string());
+        }
+        writeln!(writer, "{}", header.join(","))?;
+
+        for (i, row) in grid.into_iter().enumerate() {
+            let mut cells = Vec::with_capacity(n + 1);
+            cells.push(self.nodes[i].id.to_string());
+            for cell in row {
+                let formatted = match cell {
+                    Some((_, cap, flow)) if flow != 0.0 => format!("{}/{}", cap, flow),
+                    Some((_, cap, _)) if cap > 0.0 => format!("{}", cap),
+                    Some((weight, _, _)) => format!("{}", weight),
                     None => "0".to_string(),
-                })
-                .collect();
+                };
+                cells.push(formatted);
+            }
             writeln!(writer, "{}", cells.join(","))?;
         }
 
@@ -72,7 +75,7 @@ impl Graph {
         let file = File::open(path).map_err(|e| format!("Ошибка открытия файла: {}", e))?;
         let reader = BufReader::new(file);
 
-        let mut matrix: Vec<Vec<(f32, f32)>> = Vec::new();
+        let mut raw_rows: Vec<Vec<String>> = Vec::new();
 
         for (line_idx, line_res) in reader.lines().enumerate() {
             let line = line_res.map_err(|e| format!("Ошибка чтения строки {}: {}", line_idx + 1, e))?;
@@ -82,32 +85,70 @@ impl Graph {
             }
 
             let sep = if trimmed.contains(';') { ';' } else { ',' };
-            let mut row = Vec::new();
-
-            for (col_idx, raw_cell) in trimmed.split(sep).enumerate() {
-                let cell = raw_cell.trim();
-                let (capacity, flow) = Self::parse_cell(cell)
-                    .map_err(|e| format!("Строка {}, столбец {}: {}", line_idx + 1, col_idx + 1, e))?;
-                row.push((capacity, flow));
-            }
-
-            matrix.push(row);
+            let row: Vec<String> = trimmed.split(sep).map(|c| c.trim().to_string()).collect();
+            raw_rows.push(row);
         }
 
-        let n = matrix.len();
-        if n == 0 {
+        let total_rows = raw_rows.len();
+        if total_rows == 0 {
             return Err("CSV файл пуст".to_string());
         }
 
-        for (i, row) in matrix.iter().enumerate() {
-            if row.len() != n {
+        for (i, row) in raw_rows.iter().enumerate() {
+            if row.len() != total_rows {
                 return Err(format!(
                     "Матрица не квадратная: строка {} имеет {} элементов вместо {}",
                     i + 1,
                     row.len(),
-                    n
+                    total_rows
                 ));
             }
+        }
+
+        // Поддержка обоих форматов:
+        // 1) С заголовками вершин (первая ячейка пустая: ,id0,id1,...)
+        // 2) Чистая матрица смежности NxN (например, transp.csv / matrix1.csv)
+        let has_headers = total_rows > 1 && raw_rows[0][0].is_empty();
+        let offset = if has_headers { 1 } else { 0 };
+        let n = total_rows - offset;
+        if n == 0 {
+            return Err("CSV файл не содержит данных матрицы".to_string());
+        }
+
+        let mut node_ids = Vec::with_capacity(n);
+        if has_headers {
+            for i in 0..n {
+                let header_label = &raw_rows[0][i + 1];
+                let parsed_id = header_label.parse::<i32>().unwrap_or(i as i32);
+                let unique_id = if node_ids.contains(&parsed_id) {
+                    i as i32
+                } else {
+                    parsed_id
+                };
+                node_ids.push(unique_id);
+            }
+        } else {
+            for i in 0..n {
+                node_ids.push(i as i32);
+            }
+        }
+
+        let mut matrix: Vec<Vec<(f32, f32)>> = Vec::with_capacity(n);
+        for i in 0..n {
+            let mut row = Vec::with_capacity(n);
+            for j in 0..n {
+                let cell = &raw_rows[i + offset][j + offset];
+                let parsed = Self::parse_cell(cell).map_err(|e| {
+                    format!(
+                        "Строка {}, столбец {}: {}",
+                        i + offset + 1,
+                        j + offset + 1,
+                        e
+                    )
+                })?;
+                row.push(parsed);
+            }
+            matrix.push(row);
         }
 
         self.nodes.clear();
@@ -116,9 +157,9 @@ impl Graph {
         self.stack.clear();
         self.queue.clear();
 
-        for i in 0..n {
+        for id in node_ids {
             self.nodes.push(Node {
-                id: i as i32,
+                id,
                 neighbors: Vec::new(),
             });
         }
@@ -126,7 +167,7 @@ impl Graph {
         for i in 0..n {
             for j in 0..n {
                 let (capacity, flow) = matrix[i][j];
-                if capacity > 0.0 {
+                if capacity > 0.0 || flow != 0.0 {
                     if !is_directed && j < i {
                         continue;
                     }
@@ -207,11 +248,52 @@ impl Graph {
                 flow: 0.0,
                 is_directed,
             });
+
+            let to_id = self.nodes[to].id;
+            if !self.nodes[from].neighbors.contains(&to_id) {
+                self.nodes[from].neighbors.push(to_id);
+            }
+            if !is_directed {
+                let from_id = self.nodes[from].id;
+                if !self.nodes[to].neighbors.contains(&from_id) {
+                    self.nodes[to].neighbors.push(from_id);
+                }
+            }
             Ok(())
         } else {
             // Хотя бы один из индексов выходит за границы `self.nodes`
             Err(())
         }
+    }
+
+    pub fn remove_edge(&mut self, edge_index: usize) -> Option<Edge> {
+        if edge_index >= self.edges.len() {
+            return None;
+        }
+        let removed = self.edges.remove(edge_index);
+        if removed.from < self.nodes.len() && removed.to < self.nodes.len() {
+            let from_id = self.nodes[removed.from].id;
+            let to_id = self.nodes[removed.to].id;
+
+            let still_has_forward = self.edges.iter().any(|e| {
+                (e.from == removed.from && e.to == removed.to)
+                    || (!e.is_directed && e.from == removed.to && e.to == removed.from)
+            });
+            if !still_has_forward {
+                self.nodes[removed.from].neighbors.retain(|&id| id != to_id);
+            }
+
+            if !removed.is_directed {
+                let still_has_back = self.edges.iter().any(|e| {
+                    (e.from == removed.to && e.to == removed.from)
+                        || (!e.is_directed && e.from == removed.from && e.to == removed.to)
+                });
+                if !still_has_back {
+                    self.nodes[removed.to].neighbors.retain(|&id| id != from_id);
+                }
+            }
+        }
+        Some(removed)
     }
 
     //Блок 3 методы вершин
@@ -268,19 +350,27 @@ impl Graph {
             node.neighbors.retain(|&x| x != removed_id);
         }
 
+        // Удаляем инцидентные рёбра и пересчитываем индексы вершин > index
+        self.edges.retain(|e| e.from != index && e.to != index);
+        for edge in &mut self.edges {
+            if edge.from > index {
+                edge.from -= 1;
+            }
+            if edge.to > index {
+                edge.to -= 1;
+            }
+        }
+
+        self.visited_index.clear();
+        self.stack.clear();
+        self.queue.clear();
+
         Ok(removed_id)
     }
     pub fn del_node_by_id(&mut self, id: i32) -> Option<usize> {
-        let index = self.nodes.iter().position(|node| node.id == id);
-
-        self.nodes.retain(|node| node.id != id);
-
-        for node in self.nodes.iter_mut(){
-            if node.neighbors.contains(&id){
-                node.neighbors.retain(|&x| x != id);
-            }
-        }
-        index
+        let index = self.nodes.iter().position(|node| node.id == id)?;
+        let _ = self.del_node_by_index(index);
+        Some(index)
     }
     pub fn add_node_wh_id(&mut self, id: i32, neighbors: Vec<i32>) -> Result<(), String> {
         //проверка на уникальность
@@ -462,17 +552,16 @@ impl Graph {
         self.queue.clear();
 
         self.visited_index.push(start_index);
-        self.queue.push(start_index);
+        self.queue.push_back(start_index);
         push_log(
             start_index,
             format!("Старт: добавили вершину {} в очередь", self.nodes[start_index].id),
         );
 
-        while !self.queue.is_empty() {
-            let current_idx = self.queue.remove(0);
+        while let Some(current_idx) = self.queue.pop_front() {
             let current_id = self.nodes[current_idx].id;
 
-            push_log(current_idx, format!("Обрабатываем вершину {}", current_id));
+            push_log(current_idx, format!("Посетили вершину {}", current_id));
 
             // Собираем соседей по рёбрам (учитываем направленность и вес)
             let mut neighbors = Vec::new();
@@ -487,7 +576,7 @@ impl Graph {
             for (next_idx, weight) in neighbors {
                 if !self.visited_index.contains(&next_idx) {
                     self.visited_index.push(next_idx);
-                    self.queue.push(next_idx);
+                    self.queue.push_back(next_idx);
                     let queue_ids: Vec<String> = self
                         .queue
                         .iter()
@@ -518,7 +607,8 @@ impl Graph {
         log.push((
             usize::MAX,
             format!(
-                "Обход завершён! Посещено вершин: {} из {}. Порядок: {}. Кол-во шагов: {}",
+                "{}. Обход завершён! Посещено вершин: {} из {}. Порядок: {}. Кол-во шагов: {}",
+                step,
                 self.visited_index.len(),
                 self.nodes.len(),
                 path.join(" -> "),
@@ -535,4 +625,78 @@ impl Graph {
 
 pub fn get_random()->f32{
     rand::rng().random_range(1..=30) as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn del_node_updates_edge_indices_and_removes_incident() {
+        let mut g = Graph::default();
+        for id in 0..4 {
+            g.add_node_wh_id(id, vec![]).unwrap();
+        }
+        g.add_edge(0, 1).unwrap();
+        g.add_edge(1, 2).unwrap();
+        g.add_edge(2, 3).unwrap();
+
+        let removed = g.del_node_by_index(1).unwrap();
+        assert_eq!(removed, 1);
+        assert_eq!(g.nodes.len(), 3);
+        assert_eq!(g.edges.len(), 1);
+        assert_eq!(g.edges[0].from, 1);
+        assert_eq!(g.edges[0].to, 2);
+    }
+
+    #[test]
+    fn csv_loads_all_resource_formats_and_roundtrips_plain_edges() {
+        let mut g = Graph::default();
+        g.load_from_csv("resourses/matrix.csv", true).unwrap();
+        assert_eq!(g.nodes.len(), 4);
+        assert!(!g.edges.is_empty());
+
+        g.load_from_csv("resourses/graph.csv", true).unwrap();
+        assert_eq!(g.nodes.len(), 5);
+        assert_eq!(g.nodes[0].id, 718820);
+        assert_eq!(g.edges.len(), 1);
+
+        g.load_from_csv("resourses/transp.csv", true).unwrap();
+        assert_eq!(g.nodes.len(), 4);
+        assert_eq!(g.edges[0].capacity, 10.0);
+        assert_eq!(g.edges[0].flow, 10.0);
+
+        // Roundtrip обычного ребра (capacity == 0.0, weight == 1.0)
+        let mut g2 = Graph::default();
+        g2.add_node_wh_id(10, vec![]).unwrap();
+        g2.add_node_wh_id(20, vec![]).unwrap();
+        g2.add_edge(0, 1).unwrap();
+
+        let tmp = std::env::temp_dir().join("graph_algo_test_roundtrip.csv");
+        g2.save_to_csv(&tmp).unwrap();
+        let mut g3 = Graph::default();
+        g3.load_from_csv(&tmp, true).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+
+        assert_eq!(g3.nodes.len(), 2);
+        assert_eq!(g3.nodes[0].id, 10);
+        assert_eq!(g3.nodes[1].id, 20);
+        assert_eq!(g3.edges.len(), 1);
+        assert_eq!(g3.edges[0].weight, 1.0);
+    }
+
+    #[test]
+    fn bfs_logs_visited_nodes_with_step_numbers() {
+        let mut g = Graph::default();
+        g.add_node_wh_id(1, vec![]).unwrap();
+        g.add_node_wh_id(2, vec![]).unwrap();
+        g.add_edge(0, 1).unwrap();
+
+        let log = g.bfs(0);
+        assert!(log.iter().any(|(idx, msg)| *idx == 0 && msg.contains("Посетили")));
+        assert!(log.iter().any(|(idx, msg)| *idx == 1 && msg.contains("Посетили")));
+        let last = log.last().unwrap();
+        assert!(last.1.contains("Обход завершён!"));
+        assert!(last.1.chars().next().unwrap().is_ascii_digit());
+    }
 }
