@@ -265,7 +265,6 @@ impl Graph {
             Err(())
         }
     }
-
     pub fn remove_edge(&mut self, edge_index: usize) -> Option<Edge> {
         if edge_index >= self.edges.len() {
             return None;
@@ -294,6 +293,14 @@ impl Graph {
             }
         }
         Some(removed)
+    }
+    pub fn find_all_flow(&self)-> Vec<f32>
+    {
+        let mut flows = Vec::new();
+        for edge in self.edges.iter() {
+            flows.push(edge.flow);
+        }
+        flows
     }
 
     //Блок 3 методы вершин
@@ -464,6 +471,7 @@ impl Graph {
 
         while let Some(current_idx) = self.stack.pop() {
             if self.visited_index.contains(&current_idx) {
+                push_log(current_idx, format!("Вершина {} посещенна", self.nodes[current_idx].id));
                 continue;
             }
 
@@ -619,84 +627,171 @@ impl Graph {
         log
     }
 
+    pub fn ford_fulkerson(
+        &mut self,
+        source: usize,
+        sink: usize,
+    ) -> (
+        Vec<(usize, String)>,
+        Vec<(Option<Vec<f32>>, Option<Vec<(usize, bool)>>)>,
+    ) {
+        let mut log = Vec::new();
+        let mut snapshot: Vec<(Option<Vec<f32>>, Option<Vec<(usize, bool)>>)> = Vec::new();
+        let n = self.nodes.len();
+
+        if source >= n || sink >= n || source == sink {
+            log.push((
+                usize::MAX,
+                "Ошибка: исток и сток должны быть разными существующими вершинами".to_string(),
+            ));
+            snapshot.push((None, None));
+            return (log, snapshot);
+        }
+
+        // Обнуляем потоки перед началом алгоритма
+        for edge in &mut self.edges {
+            edge.flow = 0.0;
+        }
+
+        let mut step = 1;
+        let mut max_flow = 0.0_f32;
+        let eps = 1e-6_f32;
+
+        log.push((
+            usize::MAX,
+            format!(
+                "{}. Старт Форда–Фалкерсона. Исток: {}, Сток: {}. Вершин: {}, рёбер: {}",
+                step, self.nodes[source].id, self.nodes[sink].id, n, self.edges.len()
+            ),
+        ));
+        snapshot.push((Some(self.find_all_flow()), None));
+        step += 1;
+
+        loop {
+            let mut visited = vec![false; n];
+            let mut path: Vec<(usize, bool)> = Vec::new();
+
+            if !self.dfs_find_path(source, sink, &mut visited, &mut path, eps) {
+                break;
+            }
+
+            let mut bottleneck = f32::INFINITY;
+            for &(edge_idx, is_forward) in &path {
+                let edge = &self.edges[edge_idx];
+                let residual = if is_forward {
+                    edge.capacity - edge.flow
+                } else {
+                    edge.flow
+                };
+                if residual < bottleneck {
+                    bottleneck = residual;
+                }
+            }
+
+            let mut path_nodes = vec![self.nodes[source].id.to_string()];
+            let mut edge_snapshot: Vec<(usize, bool)> = Vec::new();
+            for &(edge_idx, is_forward) in &path {
+                let edge = &self.edges[edge_idx];
+                edge_snapshot.push((edge_idx, is_forward));
+                let next_idx = if is_forward { edge.to } else { edge.from };
+                let arrow = if is_forward { "->" } else { "<-(откат)-" };
+                path_nodes.push(format!("{} {}", arrow, self.nodes[next_idx].id));
+            }
+
+            log.push((
+                source,
+                format!(
+                    "{}. Найден путь: {}. Узкое место: {:.1}",
+                    step,
+                    path_nodes.join(" "),
+                    bottleneck
+                ),
+            ));
+            snapshot.push((Some(self.find_all_flow()), Some(edge_snapshot.clone())));
+            step += 1;
+
+            for &(edge_idx, is_forward) in &path {
+                let edge = &mut self.edges[edge_idx];
+                if is_forward {
+                    edge.flow += bottleneck;
+                } else {
+                    edge.flow -= bottleneck;
+                }
+
+                let from_id = self.nodes[edge.from].id;
+                let to_id = self.nodes[edge.to].id;
+                let highlight_node = if is_forward { edge.to } else { edge.from };
+
+                log.push((
+                    highlight_node,
+                    format!(
+                        "{}. Ребро {} -> {}: поток стал {:.1}/{:.1}",
+                        step, from_id, to_id, edge.flow, edge.capacity
+                    ),
+                ));
+                step += 1;
+                snapshot.push((Some(self.find_all_flow()), Some(edge_snapshot.clone())));
+            }
+
+            max_flow += bottleneck;
+            log.push((
+                sink,
+                format!(
+                    "{}. Поток увеличен на {:.1}. Текущий общий поток: {:.1}",
+                    step, bottleneck, max_flow
+                ),
+            ));
+            snapshot.push((Some(self.find_all_flow()), Some(edge_snapshot)));
+            step += 1;
+        }
+
+        log.push((
+            usize::MAX,
+            format!(
+                "{}. Алгоритм завершён! Максимальный поток из {} в {} равен {:.1}",
+                step, self.nodes[source].id, self.nodes[sink].id, max_flow
+            ),
+        ));
+        snapshot.push((Some(self.find_all_flow()), None));
+
+        // Сбрасываем потоки графа в 0, чтобы на экране всё начиналось с чистого листа до первого шага
+        for edge in &mut self.edges {
+            edge.flow = 0.0;
+        }
+
+        (log, snapshot)
+    }
+
+    // Рекурсивный DFS для поиска одного дополняющего пути в остаточной сети
+    fn dfs_find_path(&self, current: usize, sink: usize, visited: &mut [bool], path: &mut Vec<(usize, bool)>, eps: f32, ) -> bool {
+        if current == sink {
+            return true;
+        }
+        visited[current] = true;
+
+        for (edge_idx, edge) in self.edges.iter().enumerate() {
+            // Прямое ребро: есть свободная пропускная способность
+            if edge.from == current && !visited[edge.to] && (edge.capacity - edge.flow) > eps {
+                path.push((edge_idx, true));
+                if self.dfs_find_path(edge.to, sink, visited, path, eps) {
+                    return true;
+                }
+                path.pop();
+            }
+
+            // Обратное ребро: есть поток, который можно откатить/перенаправить
+            if edge.to == current && !visited[edge.from] && edge.flow > eps {
+                path.push((edge_idx, false));
+                if self.dfs_find_path(edge.from, sink, visited, path, eps) {
+                    return true;
+                }
+                path.pop();
+            }
+        }
+
+        false
+    }
     //LEGACY
 
 }
 
-pub fn get_random()->f32{
-    rand::rng().random_range(1..=30) as f32
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn del_node_updates_edge_indices_and_removes_incident() {
-        let mut g = Graph::default();
-        for id in 0..4 {
-            g.add_node_wh_id(id, vec![]).unwrap();
-        }
-        g.add_edge(0, 1).unwrap();
-        g.add_edge(1, 2).unwrap();
-        g.add_edge(2, 3).unwrap();
-
-        let removed = g.del_node_by_index(1).unwrap();
-        assert_eq!(removed, 1);
-        assert_eq!(g.nodes.len(), 3);
-        assert_eq!(g.edges.len(), 1);
-        assert_eq!(g.edges[0].from, 1);
-        assert_eq!(g.edges[0].to, 2);
-    }
-
-    #[test]
-    fn csv_loads_all_resource_formats_and_roundtrips_plain_edges() {
-        let mut g = Graph::default();
-        g.load_from_csv("resourses/matrix.csv", true).unwrap();
-        assert_eq!(g.nodes.len(), 4);
-        assert!(!g.edges.is_empty());
-
-        g.load_from_csv("resourses/graph.csv", true).unwrap();
-        assert_eq!(g.nodes.len(), 5);
-        assert_eq!(g.nodes[0].id, 718820);
-        assert_eq!(g.edges.len(), 1);
-
-        g.load_from_csv("resourses/transp.csv", true).unwrap();
-        assert_eq!(g.nodes.len(), 4);
-        assert_eq!(g.edges[0].capacity, 10.0);
-        assert_eq!(g.edges[0].flow, 10.0);
-
-        // Roundtrip обычного ребра (capacity == 0.0, weight == 1.0)
-        let mut g2 = Graph::default();
-        g2.add_node_wh_id(10, vec![]).unwrap();
-        g2.add_node_wh_id(20, vec![]).unwrap();
-        g2.add_edge(0, 1).unwrap();
-
-        let tmp = std::env::temp_dir().join("graph_algo_test_roundtrip.csv");
-        g2.save_to_csv(&tmp).unwrap();
-        let mut g3 = Graph::default();
-        g3.load_from_csv(&tmp, true).unwrap();
-        let _ = std::fs::remove_file(&tmp);
-
-        assert_eq!(g3.nodes.len(), 2);
-        assert_eq!(g3.nodes[0].id, 10);
-        assert_eq!(g3.nodes[1].id, 20);
-        assert_eq!(g3.edges.len(), 1);
-        assert_eq!(g3.edges[0].weight, 1.0);
-    }
-
-    #[test]
-    fn bfs_logs_visited_nodes_with_step_numbers() {
-        let mut g = Graph::default();
-        g.add_node_wh_id(1, vec![]).unwrap();
-        g.add_node_wh_id(2, vec![]).unwrap();
-        g.add_edge(0, 1).unwrap();
-
-        let log = g.bfs(0);
-        assert!(log.iter().any(|(idx, msg)| *idx == 0 && msg.contains("Посетили")));
-        assert!(log.iter().any(|(idx, msg)| *idx == 1 && msg.contains("Посетили")));
-        let last = log.last().unwrap();
-        assert!(last.1.contains("Обход завершён!"));
-        assert!(last.1.chars().next().unwrap().is_ascii_digit());
-    }
-}

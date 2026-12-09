@@ -51,6 +51,7 @@ struct GraphApp {
     //поля для отображения истока и стока транспортной сети
     drain: usize,
     sourse: usize,
+    ford_snapshot: Vec<(Option<Vec<f32>>, Option<Vec<(usize, bool)>>)>,
 }
 
 //реализация трейта чтобы можно было дозаполнять граф по функции
@@ -67,6 +68,7 @@ impl Default for GraphApp {
             current_step: 0,
             drain: usize::MAX,
             sourse: usize::MAX,
+            ford_snapshot: Vec::new(),
         }
     }
 }
@@ -127,6 +129,7 @@ impl GraphApp {
             current_step: 0,
             drain: usize::MAX,
             sourse: usize::MAX,
+            ford_snapshot: Vec::new(),
         };
         let center = app.scene_rect.center();
         app.node_positions = app.calculate_cord(center);
@@ -188,6 +191,7 @@ impl GraphApp {
                     self.selected_node_positions.clear();
                     self.context_menu_pos = None;
                     self.alghoritm_log.clear();
+                    self.ford_snapshot.clear();
                     self.current_step = 0;
                     self.sourse = usize::MAX;
                     self.drain = usize::MAX;
@@ -431,6 +435,7 @@ impl GraphApp {
                                             Self::shift_index_on_remove(&mut self.drain, removed_idx);
                                             self.selected_node_positions.clear();
                                             self.alghoritm_log.clear();
+                                            self.ford_snapshot.clear();
                                             self.current_step = 0;
                                             self.input_window.show_change_node_window = (false, 0);
                                             self.input_window.show_change_edge_window = (false, 0);
@@ -495,6 +500,7 @@ impl GraphApp {
                                         if ui.button("Удалить").clicked() {
                                             if self.graph.remove_edge(edge_index).is_some() {
                                                 self.alghoritm_log.clear();
+                                                self.ford_snapshot.clear();
                                                 self.current_step = 0;
                                                 self.input_window.show_change_edge_window = (false, 0);
                                             }
@@ -603,9 +609,9 @@ impl GraphApp {
                             // Все три поля — валидные числа: обновляем ребро и закрываем окно
                             (Ok(w), Ok(c), Ok(f)) => {
                                 if let Some(edge) = self.graph.edges.get_mut(edge_index) {
-                                    edge.weight = if w >=0.0{w}else { 0.0 };
-                                    edge.capacity = if c >=0.0{c}else { 0.0 };
-                                    edge.flow = if (f >=0.0 && f <= c){f}else { 0.0 };
+                                    edge.weight = if w >= 0.0 { w } else { 0.0 };
+                                    edge.capacity = if c >= 0.0 { c } else { 0.0 };
+                                    edge.flow = if f >= 0.0 && f <= c { f } else { 0.0 };
                                 }
                                 self.input_window.show_change_edge_window.0 = false;
                                 self.input_window.error_msg = None;
@@ -817,8 +823,85 @@ impl GraphApp {
         if self.selected_node_positions.len() == 2{
             let from = self.selected_node_positions[0].1;
             let to = self.selected_node_positions[1].1;
-            let _ = self.graph.add_edge(from,to);
+            if self.graph.add_edge(from, to).is_ok() {
+                self.alghoritm_log.clear();
+                self.ford_snapshot.clear();
+                self.current_step = 0;
+            }
             self.selected_node_positions = Vec::new();
+        }
+    }
+
+    // Заполняет edge.flow значениями из снимка текущего шага Форда–Фалкерсона
+    fn apply_flow_snapshot(&mut self) {
+        if self.current_step == 0 || self.ford_snapshot.is_empty() {
+            return;
+        }
+        let Some((Some(flows), _)) = self.ford_snapshot.get(self.current_step - 1) else {
+            return;
+        };
+        for (edge, &flow) in self.graph.edges.iter_mut().zip(flows.iter()) {
+            edge.flow = flow;
+        }
+    }
+
+    // Рисует плывущие полоски по активным рёбрам текущего шага (жёлтые — прямо, аметистовые — откат назад)
+    fn draw_active_flow_edges(&self, ui: &egui::Ui, painter: &egui::Painter) {
+        if self.current_step == 0 || self.ford_snapshot.is_empty() {
+            return;
+        }
+        let Some((_, Some(active_edges))) = self.ford_snapshot.get(self.current_step - 1) else {
+            return;
+        };
+        if active_edges.is_empty() {
+            return;
+        }
+
+        ui.ctx().request_repaint();
+
+        let radius = 25.0;
+        let dash_len = 12.0;
+        let gap_len = 10.0;
+        let period = dash_len + gap_len;
+        let speed = 60.0;
+        let time = ui.input(|i| i.time) as f32;
+        let phase = (time * speed) % period;
+        let amethyst = egui::Color32::from_rgb(153, 102, 204);
+
+        for &(edge_idx, is_forward) in active_edges {
+            let Some(edge) = self.graph.edges.get(edge_idx) else {
+                continue;
+            };
+            let (p_from, p_to) = self.edge_segment(edge);
+            let (start_pos, end_pos, color) = if is_forward {
+                (p_from, p_to, egui::Color32::YELLOW)
+            } else {
+                (p_to, p_from, amethyst)
+            };
+
+            let diff = end_pos - start_pos;
+            let dist = diff.length();
+            if dist <= 2.0 * radius {
+                continue;
+            }
+
+            let dir = diff / dist;
+            let start = start_pos + dir * radius;
+            let end = end_pos - dir * radius;
+            let total_len = start.distance(end);
+
+            let mut d = phase - period;
+            while d < total_len {
+                let t0 = d.max(0.0);
+                let t1 = (d + dash_len).min(total_len);
+                if t1 > t0 {
+                    painter.line_segment(
+                        [start + dir * t0, start + dir * t1],
+                        egui::Stroke::new(3.5, color),
+                    );
+                }
+                d += period;
+            }
         }
     }
 
@@ -902,6 +985,12 @@ impl eframe::App for GraphApp {
                     let btn_reload = egui::Button::new("Сброс");
                     if ui.add_sized([30.0, 30.0], btn_reload).clicked() {
                         self.current_step = 0;
+                        self.alghoritm_log.clear();
+                        self.selected_node_positions.clear();
+                        self.ford_snapshot.clear();
+                        for edge in &mut self.graph.edges {
+                            edge.flow = 0.0;
+                        }
                     }
                 });
 
@@ -924,11 +1013,12 @@ impl eframe::App for GraphApp {
                     self.save_graph_dialog();
                 }
                 let btn_dfs = egui::Button::new("DFS");
-                let dfs = ui.add_sized([120.0, 40.0], btn_dfs);
+                let dfs = ui.add_sized([100.0, 40.0], btn_dfs);
                 if dfs.clicked() {
                     if self.selected_node_positions.len() == 1{
                         self.alghoritm_log = self.graph.dfs(self.selected_node_positions[0].1);
                         self.current_step = 1;
+                        self.ford_snapshot.clear();
                         self.selected_node_positions.clear();
                         for (_, msg) in &self.alghoritm_log {
                             println!("{}", msg);
@@ -937,15 +1027,26 @@ impl eframe::App for GraphApp {
 
                 }
                 let btn_bfs = egui::Button::new("BFS");
-                let bfs = ui.add_sized([120.0, 40.0], btn_bfs);
+                let bfs = ui.add_sized([100.0, 40.0], btn_bfs);
                 if bfs.clicked() {
                     if self.selected_node_positions.len() == 1{
                         self.alghoritm_log = self.graph.bfs(self.selected_node_positions[0].1);
                         self.current_step = 1;
+                        self.ford_snapshot.clear();
                         self.selected_node_positions.clear();
                         for (_, msg) in &self.alghoritm_log {
                             println!("{}", msg);
                         }
+                    }
+                }
+                let btn_ford = egui::Button::new("Форд-Фалкенсон");
+                let ford = ui.add_sized([200.0, 40.0], btn_ford);
+                if ford.clicked() {
+                    (self.alghoritm_log, self.ford_snapshot) = self.graph.ford_fulkerson(self.sourse,self.drain);
+                    self.current_step = 1;
+                    self.selected_node_positions.clear();
+                    for (_, msg) in &self.alghoritm_log {
+                        println!("{}", msg);
                     }
                 }
             });
@@ -977,6 +1078,7 @@ impl eframe::App for GraphApp {
 
                 self.handle_canvas_click(ui, world_bounds);
                 self.create_edge();
+                self.apply_flow_snapshot();
 
                 let painter = ui.painter();
                 //рисуем рамку границ всего нашего мира (2000x2000)
@@ -987,6 +1089,7 @@ impl eframe::App for GraphApp {
                     egui::StrokeKind::Inside,
                 );
                 self.draw_nodes_and_edges(painter);
+                self.draw_active_flow_edges(ui, painter);
                 self.draw_visited_nodes(painter);
                 self.highlight_node(painter);
                 self.draw_node_state(painter);

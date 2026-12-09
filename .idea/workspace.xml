@@ -22,83 +22,86 @@
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
   </component>
-  <component name="ExecutionTargetManager" SELECTED_TARGET="RsBuildProfile:dev" />
+  <component name="ExecutionTargetManager" SELECTED_TARGET="RsBuildProfile:release" />
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
-  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
-  "lastFilter": {
-    "state": "OPEN",
-    "assignee": "BABANINA777"
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;BABANINA777&quot;
   }
-}]]></component>
-  <component name="GithubPullRequestsUISettings"><![CDATA[{
-  "selectedUrlAndAccountId": {
-    "url": "https://github.com/BABANINA777/GraphAlgorithm.git",
-    "accountId": "87b93591-9bf6-4503-badf-df6c404f9458"
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/BABANINA777/GraphAlgorithm.git&quot;,
+    &quot;accountId&quot;: &quot;87b93591-9bf6-4503-badf-df6c404f9458&quot;
   }
-}]]></component>
+}</component>
   <component name="MacroExpansionManager">
     <option name="directoryName" value="YozfaRHU" />
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0" />
-      <entry key="MS500" value="1.0" />
-      <entry key="S2" value="1.0" />
-      <entry key="S5" value="1.0000000010115402" />
-      <entry key="S10" value="1.0000318444754943" />
-      <entry key="S30" value="1.0420208927664778" />
-      <entry key="S60" value="1.4242877201176949" />
-      <entry key="M2" value="2.634734151835648" />
-      <entry key="M5" value="5.0889425472500935" />
-      <entry key="M10" value="7.815267038778192" />
-      <entry key="M15" value="9.893094164366804" />
-      <entry key="M30" value="13.491108135239973" />
-      <entry key="H1" value="16.915809346466354" />
-      <entry key="H2" value="37.267884328430554" />
-      <entry key="H4" value="129.30491955162702" />
-      <entry key="D1" value="508.1161587921948" />
-      <entry key="W1" value="652.115943497894" />
+      <entry key="MS100" value="1.005961950035002" />
+      <entry key="MS500" value="1.3589861276558588" />
+      <entry key="S2" value="1.7740507158253322" />
+      <entry key="S5" value="1.9026258493019534" />
+      <entry key="S10" value="1.950066234170429" />
+      <entry key="S30" value="1.983414859700276" />
+      <entry key="S60" value="2.028961631983983" />
+      <entry key="M2" value="2.683419571033002" />
+      <entry key="M5" value="10.39215417657958" />
+      <entry key="M10" value="25.316666929161315" />
+      <entry key="M15" value="35.90477467046084" />
+      <entry key="M30" value="59.941843692659916" />
+      <entry key="H1" value="102.3823383759392" />
+      <entry key="H2" value="157.9840601990652" />
+      <entry key="H4" value="231.16070838735143" />
+      <entry key="D1" value="659.9012112308828" />
+      <entry key="W1" value="914.7542344733246" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="1.1858968287586777E-195" />
-      <entry key="MS500" value="1.0404755859675416E-39" />
-      <entry key="S2" value="2.2839889917782532E-10" />
-      <entry key="S5" value="2.0152818567193076E-4" />
-      <entry key="S10" value="0.019911457182368756" />
-      <entry key="S30" value="0.43149939102029855" />
-      <entry key="S60" value="0.9718181461807595" />
-      <entry key="M2" value="1.5739652726472244" />
-      <entry key="M5" value="2.2531345798853395" />
-      <entry key="M10" value="2.585644155876093" />
-      <entry key="M15" value="2.7135185834022297" />
-      <entry key="M30" value="2.8513890379894913" />
-      <entry key="H1" value="2.967368243362062" />
-      <entry key="H2" value="4.194830305536627" />
-      <entry key="H4" value="9.89556452944959" />
-      <entry key="D1" value="32.78848872924061" />
-      <entry key="W1" value="41.34881629762165" />
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="1.0304077813356932E-234" />
+      <entry key="S2" value="4.489715225246553E-59" />
+      <entry key="S5" value="7.481000106184335E-24" />
+      <entry key="S10" value="4.512821771263716E-12" />
+      <entry key="S30" value="3.40155792278177E-4" />
+      <entry key="S60" value="0.03324875969381488" />
+      <entry key="M2" value="0.38094496745597434" />
+      <entry key="M5" value="2.448387382350655" />
+      <entry key="M10" value="5.511048323897987" />
+      <entry key="M15" value="7.468798822055631" />
+      <entry key="M30" value="10.814051886531374" />
+      <entry key="H1" value="14.599439069284267" />
+      <entry key="H2" value="18.768008475962358" />
+      <entry key="H4" value="23.913556825881244" />
+      <entry key="D1" value="51.04281285744338" />
+      <entry key="W1" value="66.63994761948626" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.8888426811665702" />
-      <entry key="MS500" value="0.9767085289622274" />
-      <entry key="S2" value="0.9941255713799201" />
-      <entry key="S5" value="0.9977850397201463" />
-      <entry key="S10" value="1.0154477552178294" />
-      <entry key="S30" value="1.44711161829582" />
-      <entry key="S60" value="2.3636008466689447" />
-      <entry key="M2" value="4.178962740069603" />
-      <entry key="M5" value="7.322926281668875" />
-      <entry key="M10" value="10.389312479963845" />
-      <entry key="M15" value="12.598298289385783" />
-      <entry key="M30" value="16.33798861684204" />
-      <entry key="H1" value="19.88071738235795" />
-      <entry key="H2" value="41.46024120088572" />
-      <entry key="H4" value="139.19647605579246" />
-      <entry key="D1" value="540.902149796779" />
-      <entry key="W1" value="693.4643052654741" />
+      <entry key="MS100" value="0.6727369661779188" />
+      <entry key="MS500" value="1.2503408436183892" />
+      <entry key="S2" value="1.7366455674696455" />
+      <entry key="S5" value="1.8863966329046156" />
+      <entry key="S10" value="1.941717641702783" />
+      <entry key="S30" value="1.980890733227749" />
+      <entry key="S60" value="2.059436942219315" />
+      <entry key="M2" value="3.055777144679552" />
+      <entry key="M5" value="12.81988324509876" />
+      <entry key="M10" value="30.804537056605042" />
+      <entry key="M15" value="43.352485868816345" />
+      <entry key="M30" value="70.73991323826955" />
+      <entry key="H1" value="116.97017948088252" />
+      <entry key="H2" value="176.7442391689721" />
+      <entry key="H4" value="255.0688266661933" />
+      <entry key="D1" value="710.9411911371319" />
+      <entry key="W1" value="981.3936080763225" />
     </decayedShown>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="ProjectErrors" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 2
@@ -111,31 +114,31 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Cargo.Run GraphAlgorithm.executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.rust.reset.selective.auto.import": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "git-widget-placeholder": "main",
-    "ignore.virus.scanning.warn.message": "true",
-    "last_opened_file_path": "D:/projectX/Алгоритмы_и_анализ_сложности/lab5/graf/Cargo.toml",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "org.rust.cargo.project.model.PROJECT_DISCOVERY": "true",
-    "org.rust.cargo.project.model.impl.CargoExternalSystemProjectAware.subscribe.first.balloon": "",
-    "org.rust.first.attach.projects": "true",
-    "settings.editor.selected.configurable": "editor.preferences.folding"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Cargo.Run GraphAlgorithm.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.rust.reset.selective.auto.import&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/projectX/Алгоритмы_и_анализ_сложности/lab5/graf/Cargo.toml&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;org.rust.cargo.project.model.PROJECT_DISCOVERY&quot;: &quot;true&quot;,
+    &quot;org.rust.cargo.project.model.impl.CargoExternalSystemProjectAware.subscribe.first.balloon&quot;: &quot;&quot;,
+    &quot;org.rust.first.attach.projects&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;editor.preferences.folding&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager" selected="Cargo.Run GraphAlgorithm">
     <configuration name="Run GraphAlgorithm" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
-      <option name="buildProfileId" value="dev" />
+      <option name="buildProfileId" value="release" />
       <option name="command" value="run --package GraphAlgorithm --bin GraphAlgorithm" />
       <option name="workingDirectory" value="file://$PROJECT_DIR$" />
       <envs />
